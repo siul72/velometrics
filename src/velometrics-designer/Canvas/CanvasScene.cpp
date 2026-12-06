@@ -59,7 +59,7 @@ QList<TelemetryWidgetItem*> CanvasScene::getTelemetryWidgets() const{
     return m_widgets;
 }
 
-QImage CanvasScene::renderFrame( const QSize& outputSize, const QColor& background) {
+QImage CanvasScene::renderFrame(const QRectF& source, const QSize& outputSize, const QColor& background) {
     QImage image(outputSize,QImage::Format_RGB32);
     image.fill(background);
     QPainter painter(&image);
@@ -68,10 +68,8 @@ QImage CanvasScene::renderFrame( const QSize& outputSize, const QColor& backgrou
     painter.setRenderHint(QPainter::TextAntialiasing);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
 
-    render(&painter,
-        QRectF(QPointF(0, 0), outputSize),
-        sceneRect());
-
+    //render(&painter, QRectF(QPointF(0, 0), outputSize), sceneRect());
+    render(&painter, QRectF(QPointF(0, 0), outputSize), source, Qt::IgnoreAspectRatio);
     return image;
 }
 
@@ -206,6 +204,13 @@ void CanvasScene::drawBackground(QPainter* painter,const QRectF& rect){
             m_backgroundImage,
             m_backgroundImage.rect());
     }
+}
+
+QRectF CanvasScene::widgetsBounds() const {
+    QRectF bounds;
+    for (const auto* w : m_widgets)
+        bounds = bounds.united(w->sceneBoundingRect());
+    return bounds;
 }
 
 

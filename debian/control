@@ -1,3 +1,16 @@
 Source: velometrics
 Section: video
 Priority: optional
+Maintainer: Velometrics Developers <developers@velometrics.invalid>
+Build-Depends: debhelper-compat (= 13), cmake, build-essential, pkg-config,
+ qt6-base-dev, qt6-tools-dev, qt6-svg-dev, libyaml-cpp-dev,
+ libavcodec-dev, libavformat-dev, libavutil-dev, libswscale-dev
+Rules-Requires-Root: no
+Standards-Version: 4.7.0
+
+Package: velometrics
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Cycling telemetry overlay designer and renderer
+ Velometrics provides a Qt-based editor for composing cycling telemetry
+ layouts and rendering them into video overlays.

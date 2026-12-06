@@ -18,7 +18,8 @@ public:
     [[nodiscard]] QList<TelemetryWidgetItem*> getTelemetryWidgets() const;
     void setHelpersVisible(bool visible);
     VelometricsConfiguration m_config{};
-    QImage renderFrame( const QSize& outputSize, const QColor& background = Qt::black);
+    QImage renderFrame(const QRectF& source, const QSize& outputSize, const QColor& background = Qt::black);
+    [[nodiscard]] QRectF widgetsBounds() const;
 
 public slots:
     void removeSelectedItems();
@@ -29,6 +30,7 @@ public slots:
 protected:
     void mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) override;
     void drawBackground(QPainter* painter, const QRectF& rect) override;
+
 
 private:
     QGraphicsRectItem* m_border = nullptr;

@@ -34,7 +34,7 @@
 # ============================================================================
 
 cmake_minimum_required(VERSION 3.24)
-project(velometrics)
+project(velometrics VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_AUTOMOC ON)
@@ -107,6 +107,10 @@ add_executable(velometrics src/velometrics-designer/main.cpp
         src/velometrics-core/Rendering/RenderCanvasScene.cpp
         src/velometrics-core/Rendering/RenderCanvasScene.h)
 
+if(WIN32)
+    target_sources(velometrics PRIVATE resources/velometrics.rc)
+endif()
+
 target_link_libraries(velometrics PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg   yaml-cpp
         ${AVCODEC_LIBRARIES} ${AVFORMAT_LIBRARIES} ${AVUTIL_LIBRARIES} ${SWSCALE_LIBRARIES} )
 
@@ -135,3 +139,19 @@ qt_add_resources(velometrics
         BASE ${CMAKE_CURRENT_SOURCE_DIR}/resources/templates
         FILES ${TEMPLATE_FILES}
 )
+
+qt_add_resources(velometrics
+        "app_icon"
+        PREFIX "/icons"
+        BASE ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons
+        FILES ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/velometrics.svg
+)
+
+install(FILES resources/icons/velometrics.svg
+        DESTINATION share/icons/hicolor/scalable/apps
+        RENAME velometrics.svg)
+install(FILES resources/icons/velometrics.png
+        DESTINATION share/icons/hicolor/512x512/apps
+        RENAME velometrics.png)
+install(FILES resources/velometrics.desktop
+        DESTINATION share/applications)

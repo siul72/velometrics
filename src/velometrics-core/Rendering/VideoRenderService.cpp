@@ -30,20 +30,20 @@ bool VideoRenderService::render(CanvasScene* scene, const int startIndex, const 
     scene->setHelpersVisible(false);
     scene->update();
 
+    //auto render_scene = RenderCanvasScene();
+    //render_scene.loadFrom(scene);
 
-
-    auto render_scene = RenderCanvasScene();
-    render_scene.loadFrom(scene);
-
-    QRectF bounds =  render_scene.itemsBoundingRect();
-    bounds.adjust(-10, -10, 10, 10);
-
+    //QRectF bounds =  render_scene.itemsBoundingRect();
+    QRectF bounds = scene->widgetsBounds();
+    //QRectF bounds = scene->itemsBoundingRect();
+    bounds.adjust(-20, -20, 20, 20);
 
     //const int w = 3840;
     //const int h = 2160;
+    //const QRectF bounds = scene->sceneRect();
+    const auto outputSize = QSize(static_cast<int>(bounds.width()), static_cast<int>(bounds.height()));
 
     if (!begin(outputFile, bounds, 25)){
-
         return false;
     }
 
@@ -51,7 +51,7 @@ bool VideoRenderService::render(CanvasScene* scene, const int startIndex, const 
         VelometricsCore::instance().setPlaybackPosition(index);
         QApplication::processEvents();
         QApplication::sendPostedEvents();
-        const QImage frame = render_scene.renderFrame(bounds, Qt::black);
+        const QImage frame = scene->renderFrame(bounds, outputSize, Qt::black);
 
         for (int i = 0; i < m_fps; ++i){
             if (!addFrame(frame)){

@@ -73,7 +73,7 @@ QString CanvasTemplateManager::saveTemplate(CanvasScene* scene, const QString& n
         widget->serialize(stream);
     }
 
-    auto ret = scene->renderFrame(QSize(320, 180),scene->m_config.canvasBackgroundColor)
+    auto ret = scene->renderFrame(scene->sceneRect(), QSize(320, 180),scene->m_config.canvasBackgroundColor)
     .save(QDir(m_template_directory).filePath(templateName + ".png"));
     m_templates.append(templateName);
     return templateName;
