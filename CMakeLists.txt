@@ -48,14 +48,32 @@ add_subdirectory(tests)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Svg  )
 find_package(yaml-cpp REQUIRED)
 
-find_package(PkgConfig REQUIRED)
+if(WIN32)
+    find_path(FFMPEG_INCLUDE_DIR libavcodec/avcodec.h)
+    find_library(AVCODEC_LIBRARY NAMES avcodec libavcodec)
+    find_library(AVFORMAT_LIBRARY NAMES avformat libavformat)
+    find_library(AVUTIL_LIBRARY NAMES avutil libavutil)
+    find_library(SWSCALE_LIBRARY NAMES swscale libswscale)
 
-pkg_check_modules(FFMPEG REQUIRED
-        libavcodec
-        libavformat
-        libavutil
-        libswscale
-)
+    if(NOT FFMPEG_INCLUDE_DIR OR NOT AVCODEC_LIBRARY OR NOT AVFORMAT_LIBRARY
+       OR NOT AVUTIL_LIBRARY OR NOT SWSCALE_LIBRARY)
+        message(FATAL_ERROR "FFmpeg libraries were not found")
+    endif()
+
+    set(FFMPEG_INCLUDE_DIRS "${FFMPEG_INCLUDE_DIR}")
+    set(FFMPEG_LIBRARIES
+        "${AVCODEC_LIBRARY}" "${AVFORMAT_LIBRARY}"
+        "${AVUTIL_LIBRARY}" "${SWSCALE_LIBRARY}")
+else()
+    find_package(PkgConfig REQUIRED)
+
+    pkg_check_modules(FFMPEG REQUIRED
+            libavcodec
+            libavformat
+            libavutil
+            libswscale
+    )
+endif()
 
 add_executable(velometrics src/velometrics-designer/main.cpp
         src/velometrics-designer/MainWindow.cpp

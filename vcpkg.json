@@ -1,0 +1,8 @@
+{
+  "name": "velometrics",
+  "version": "1.0.0",
+  "dependencies": [
+    "ffmpeg",
+    "yaml-cpp"
+  ]
+}
