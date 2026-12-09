@@ -35,10 +35,18 @@ jobs:
           cache: true
 
       - name: Bootstrap vcpkg
-        uses: lukka/run-vcpkg@v11
-        with:
-          vcpkgDirectory: C:\vcpkg
-          vcpkgJsonGlob: vcpkg.json
+        shell: pwsh
+        run: |
+          if (Test-Path C:\vcpkg) { Remove-Item C:\vcpkg -Recurse -Force }
+          git clone --depth 1 https://github.com/microsoft/vcpkg.git C:\vcpkg
+          C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+
+          $baseline = (git -C C:\vcpkg rev-parse HEAD).Trim()
+          $manifest = Get-Content vcpkg.json -Raw | ConvertFrom-Json
+          $manifest | Add-Member -NotePropertyName builtin-baseline -NotePropertyValue $baseline -Force
+          $manifest | ConvertTo-Json -Depth 10 | Set-Content vcpkg.json -Encoding utf8
+
+          C:\vcpkg\vcpkg.exe install --x-manifest-root=. --x-install-root=C:\vcpkg\installed --triplet=x64-windows
 
       - name: Configure
         shell: pwsh
