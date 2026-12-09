@@ -160,12 +160,23 @@ void MainWindow::onLoadTemplate(){
 
 
 void MainWindow::onAboutTriggered(){
-    QMessageBox::about(
-        this,
-        tr("About Velometrics"),
-        tr(
-            "Velometrics\n\n"
-            "Telemetry Overlay Designer"));
+    QMessageBox about(this);
+    about.setWindowTitle(tr("About Velometrics"));
+    about.setTextFormat(Qt::RichText);
+    about.setIconPixmap(QPixmap(":/icons/velometrics-128.png")
+                            .scaled(96, 96, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    about.setText(
+        tr("<b>Velometrics</b><br><br>"
+           "Telemetry Overlay Designer<br><br>"
+           "<a href='https://buymeacoffee.com/siul72'>"
+           "<img src=':/icons/buy-me-a-coffee.png'/>"
+           "</a>"));
+
+    for (QLabel* label : about.findChildren<QLabel*>()) {
+        label->setOpenExternalLinks(true);
+    }
+
+    about.exec();
 }
 
 

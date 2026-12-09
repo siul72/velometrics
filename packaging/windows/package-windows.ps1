@@ -39,7 +39,7 @@ if (-not $makensis) { throw "makensis.exe was not found" }
 
 $installer = Join-Path $root "dist/Velometrics-$Version-Setup.exe"
 $nsi = Join-Path $root "packaging/windows/velometrics.nsi"
-& $makensis.Source `/DOUTFILE=$installer `/DSOURCE_DIR=$root `/DDEPLOY_DIR=$deployDir $nsi
+& $makensis.Source `/DOUTFILE=$installer `/DAPP_VERSION=$Version `/DSOURCE_DIR=$root `/DDEPLOY_DIR=$deployDir $nsi
 if ($LASTEXITCODE -ne 0) { throw "NSIS packaging failed" }
 
 Write-Host "Portable ZIP: $(Join-Path $OutputDir "Velometrics-$Version-win64.zip")"

@@ -17,6 +17,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Read project version
+        shell: pwsh
+        run: |
+          $match = Select-String -Path CMakeLists.txt -Pattern 'project\([^\r\n]*VERSION\s+(\S+)'
+          if (-not $match) { throw "Could not determine project version" }
+          "VELOMETRICS_VERSION=$($match.Matches[0].Groups[1].Value)" >> $env:GITHUB_ENV
+
       - name: Install NSIS
         run: choco install nsis -y
 
@@ -55,7 +62,7 @@ jobs:
             -BuildDir $buildDir `
             -QtBinDir $qtBin `
             -VcpkgBinDir "C:\vcpkg\installed\x64-windows\bin" `
-            -Version "1.0.0" `
+            -Version $env:VELOMETRICS_VERSION `
             -OutputDir "dist"
 
       - name: Upload Windows artifacts
@@ -63,8 +70,8 @@ jobs:
         with:
           name: velometrics-windows-x64
           path: |
-            dist/Velometrics-1.0.0-Setup.exe
-            dist/Velometrics-1.0.0-win64.zip
+            dist/Velometrics-${{ env.VELOMETRICS_VERSION }}-Setup.exe
+            dist/Velometrics-${{ env.VELOMETRICS_VERSION }}-win64.zip
 
   build:
     runs-on: ubuntu-latest

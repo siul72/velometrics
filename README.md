@@ -60,6 +60,19 @@ cmake --build build
 
 This generates the application target `velometrics` in the build directory.
 
+### Build the Windows x64 installer remotely
+
+The Windows build is designed to run on GitHub Actions using `windows-latest`. Trigger a workflow run from the repository Actions page or with:
+
+```bash
+gh workflow run build.yml
+```
+
+The workflow builds the x64 Release executable, deploys Qt and native dependencies, creates the NSIS installer, and uploads:
+
+- `Velometrics-<version>-Setup.exe`
+- `Velometrics-<version>-win64.zip`
+
 ## Run
 
 ```bash

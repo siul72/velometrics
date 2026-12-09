@@ -1,7 +1,9 @@
 !define APP_NAME "Velometrics"
 !define APP_EXE "velometrics.exe"
 !define APP_PUBLISHER "Velometrics"
-!define APP_VERSION "1.0.0"
+!ifndef APP_VERSION
+  !define APP_VERSION "1.0.0"
+!endif
 
 Unicode true
 Name "${APP_NAME} ${APP_VERSION}"
