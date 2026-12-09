@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Velometrics
+Comment=Design and render cycling telemetry overlays
+Exec=velometrics
+Icon=velometrics
+Terminal=false
+Categories=Graphics;Video;Qt;

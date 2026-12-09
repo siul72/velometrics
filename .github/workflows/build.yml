@@ -1,0 +1,130 @@
+name: Build and Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - develop
+      - '*'
+  pull_request:
+
+jobs:
+  windows-package:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        timeout-minutes: 5
+
+      - name: Read project version
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $match = Select-String -Path CMakeLists.txt -Pattern 'project\([^\r\n]*VERSION\s+(\S+)'
+          if (-not $match) { throw "Could not determine project version" }
+          "VELOMETRICS_VERSION=$($match.Matches[0].Groups[1].Value)" >> $env:GITHUB_ENV
+
+      - name: Install NSIS
+        timeout-minutes: 10
+        run: choco install nsis -y
+
+      - name: Install Qt
+        timeout-minutes: 15
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.8.3
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Bootstrap vcpkg
+        timeout-minutes: 45
+        shell: pwsh
+        run: |
+          if (Test-Path C:\vcpkg) { Remove-Item C:\vcpkg -Recurse -Force }
+          git clone --depth 1 https://github.com/microsoft/vcpkg.git C:\vcpkg
+          C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+
+          $baseline = (git -C C:\vcpkg rev-parse HEAD).Trim()
+          $manifest = Get-Content vcpkg.json -Raw | ConvertFrom-Json
+          $manifest | Add-Member -NotePropertyName builtin-baseline -NotePropertyValue $baseline -Force
+          $manifest | ConvertTo-Json -Depth 10 | Set-Content vcpkg.json -Encoding utf8
+
+          C:\vcpkg\vcpkg.exe install --x-manifest-root=. --x-install-root=C:\vcpkg\installed --triplet=x64-windows
+
+      - name: Configure
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="C:/vcpkg/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DCMAKE_PREFIX_PATH="${{ env.Qt6_DIR }}"
+
+      - name: Build Release
+        timeout-minutes: 30
+        run: cmake --build build --config Release --parallel
+
+      - name: Package with NSIS
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem build -Filter velometrics.exe -Recurse | Select-Object -First 1
+          if (-not $exe) { throw "velometrics.exe was not built" }
+          $buildDir = $exe.Directory.FullName
+          $qtBin = "${{ env.Qt6_DIR }}/bin"
+          ./packaging/windows/package-windows.ps1 `
+            -BuildDir $buildDir `
+            -QtBinDir $qtBin `
+            -VcpkgBinDir "C:\vcpkg\installed\x64-windows\bin" `
+            -Version $env:VELOMETRICS_VERSION `
+            -OutputDir "dist"
+
+      - name: Upload Windows artifacts
+        timeout-minutes: 10
+        uses: actions/upload-artifact@v4
+        with:
+          name: velometrics-windows-x64
+          path: |
+            dist/Velometrics-${{ env.VELOMETRICS_VERSION }}-Setup.exe
+            dist/Velometrics-${{ env.VELOMETRICS_VERSION }}-win64.zip
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        timeout-minutes: 5
+
+      - name: Install dependencies
+        timeout-minutes: 15
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            build-essential \
+            cmake \
+            pkg-config \
+            qt6-base-dev \
+            qt6-tools-dev \
+            qt6-svg-dev \
+            libyaml-cpp-dev \
+            libavcodec-dev \
+            libavformat-dev \
+            libavutil-dev \
+            libswscale-dev
+
+      - name: Configure
+        timeout-minutes: 10
+        run: cmake -B build
+
+      - name: Build
+        timeout-minutes: 20
+        run: cmake --build build -j$(nproc)
+
+      - name: Test
+        timeout-minutes: 10
+        run: ctest --test-dir build --output-on-failure
