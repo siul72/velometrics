@@ -163,7 +163,7 @@ void MainWindow::onAboutTriggered(){
     QMessageBox about(this);
     about.setWindowTitle(tr("About Velometrics"));
     about.setTextFormat(Qt::RichText);
-    about.setIconPixmap(QPixmap(":/icons/velometrics-128.png")
+    about.setIconPixmap(QPixmap(":/icons/velometrics.png")
                             .scaled(96, 96, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     about.setText(
         tr("<b>Velometrics</b><br><br>"
