@@ -165,7 +165,6 @@ qt_add_resources(velometrics
         FILES
             ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/velometrics.svg
             ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/velometrics.png
-            ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/buy-me-a-coffee.svg
             ${CMAKE_CURRENT_SOURCE_DIR}/resources/icons/buy-me-a-coffee.png
 )
 
