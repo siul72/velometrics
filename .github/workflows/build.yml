@@ -87,13 +87,25 @@ jobs:
           arch: x64
 
       - name: Configure
-        timeout-minutes: 10
+        timeout-minutes: 30
         shell: pwsh
         run: |
+          $required = @(
+            "C:\vcpkg\installed\x64-windows\bin\avcodec-*.dll",
+            "C:\vcpkg\installed\x64-windows\bin\yaml-cpp.dll"
+          )
+          foreach ($pattern in $required) {
+            if (-not (Get-Item $pattern -ErrorAction SilentlyContinue)) {
+              throw "Required vcpkg artifact was not found: $pattern"
+            }
+          }
+
           cmake -S . -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_TOOLCHAIN_FILE="C:/vcpkg/scripts/buildsystems/vcpkg.cmake" `
             -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DVCPKG_INSTALLED_DIR="C:/vcpkg/installed" `
+            -DVCPKG_MANIFEST_MODE=ON `
             -DCMAKE_PREFIX_PATH="${{ env.Qt6_DIR }}"
 
       - name: Build Release
