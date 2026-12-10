@@ -1,5 +1,8 @@
 name: Build and Test
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -91,6 +94,76 @@ jobs:
           path: |
             dist/Velometrics-${{ env.VELOMETRICS_VERSION }}-Setup.exe
             dist/Velometrics-${{ env.VELOMETRICS_VERSION }}-win64.zip
+
+  debian-package:
+    if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'develop')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        timeout-minutes: 5
+
+      - name: Install Debian build dependencies
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake debhelper devscripts dpkg-dev pkg-config \
+            qt6-base-dev qt6-tools-dev qt6-svg-dev libyaml-cpp-dev \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
+
+      - name: Set package version
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          export DEBEMAIL="developers@velometrics.invalid"
+          export DEBFULLNAME="Velometrics Developers"
+          BASE_VERSION=$(dpkg-parsechangelog -SVersion)
+          if [[ "${GITHUB_REF_NAME}" == "develop" ]]; then
+            SHORT_SHA=$(git rev-parse --short=7 HEAD)
+            PACKAGE_VERSION="${BASE_VERSION}+git${SHORT_SHA}"
+            dch --newversion "${PACKAGE_VERSION}" \
+              "Development build from ${GITHUB_SHA}"
+          else
+            PACKAGE_VERSION="${BASE_VERSION}"
+          fi
+
+          echo "PACKAGE_VERSION=${PACKAGE_VERSION}" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=${PACKAGE_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Build Debian package
+        timeout-minutes: 20
+        run: |
+          dpkg-buildpackage -b -us -uc
+          mkdir -p dist
+          find .. -maxdepth 1 -type f \( -name "*.deb" -o -name "*.buildinfo" -o -name "*.changes" \) \
+            -exec cp -t dist {} +
+
+      - name: Upload Debian artifacts
+        timeout-minutes: 10
+        uses: actions/upload-artifact@v4
+        with:
+          name: velometrics-debian-amd64-${{ env.PACKAGE_VERSION }}
+          path: |
+            dist/*.deb
+            dist/*.buildinfo
+            dist/*.changes
+
+      - name: Create or update GitHub release
+        if: github.ref_name == 'main'
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DEB_FILE=$(find dist -maxdepth 1 -type f -name '*.deb' | head -n 1)
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "${DEB_FILE}" --clobber
+          else
+            gh release create "${RELEASE_TAG}" "${DEB_FILE}" \
+              --title "Velometrics ${RELEASE_TAG}" --generate-notes
+          fi
 
   build:
     runs-on: ubuntu-latest
