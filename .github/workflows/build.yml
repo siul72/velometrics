@@ -102,9 +102,7 @@ jobs:
             dist/Velometrics-${{ env.VELOMETRICS_VERSION }}-win64.zip
 
   debian-package:
-    if: >-
-      (github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'develop')) ||
-      (github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == 'develop'))
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
 
@@ -130,12 +128,12 @@ jobs:
           export DEBFULLNAME="Velometrics Developers"
           BASE_VERSION=$(dpkg-parsechangelog -SVersion)
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            TARGET_BRANCH="${{ github.base_ref }}"
+            SOURCE_BRANCH="${{ github.head_ref }}"
           else
-            TARGET_BRANCH="${GITHUB_REF_NAME}"
+            SOURCE_BRANCH="${GITHUB_REF_NAME}"
           fi
 
-          if [[ "${TARGET_BRANCH}" == "develop" ]]; then
+          if [[ "${SOURCE_BRANCH}" != "main" ]]; then
             SHORT_SHA=$(git rev-parse --short=7 HEAD)
             PACKAGE_VERSION="${BASE_VERSION}+git${SHORT_SHA}"
             dch --newversion "${PACKAGE_VERSION}" \
