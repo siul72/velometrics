@@ -58,6 +58,12 @@ jobs:
 
           C:\vcpkg\vcpkg.exe install --x-manifest-root=. --x-install-root=C:\vcpkg\installed --triplet=x64-windows
 
+      - name: Setup MSVC
+        timeout-minutes: 10
+        uses: microsoft/setup-msbuild@v2
+        with:
+          msbuild-architecture: x64
+
       - name: Configure
         timeout-minutes: 10
         shell: pwsh
