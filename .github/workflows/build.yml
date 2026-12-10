@@ -43,9 +43,20 @@ jobs:
           arch: win64_msvc2022_64
           cache: true
 
+      - name: Cache vcpkg downloads and binaries
+        uses: actions/cache@v4
+        with:
+          path: C:\vcpkg-cache
+          key: ${{ runner.os }}-vcpkg-x64-windows-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: |
+            ${{ runner.os }}-vcpkg-x64-windows-
+
       - name: Bootstrap vcpkg
-        timeout-minutes: 45
+        timeout-minutes: 30
         shell: pwsh
+        env:
+          VCPKG_BINARY_SOURCES: clear;files,C:\vcpkg-cache\archives,readwrite
+          VCPKG_DOWNLOADS: C:\vcpkg-cache\downloads
         run: |
           if (Test-Path C:\vcpkg) { Remove-Item C:\vcpkg -Recurse -Force }
           git clone --depth 1 https://github.com/microsoft/vcpkg.git C:\vcpkg
@@ -56,7 +67,7 @@ jobs:
           $manifest | Add-Member -NotePropertyName builtin-baseline -NotePropertyValue $baseline -Force
           $manifest | ConvertTo-Json -Depth 10 | Set-Content vcpkg.json -Encoding utf8
 
-          C:\vcpkg\vcpkg.exe install --x-manifest-root=. --x-install-root=C:\vcpkg\installed --triplet=x64-windows
+          C:\vcpkg\vcpkg.exe install --x-manifest-root=. --x-install-root=C:\vcpkg\installed --triplet=x64-windows --clean-after-build
 
       - name: Setup MSVC
         timeout-minutes: 10
