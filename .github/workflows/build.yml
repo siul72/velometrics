@@ -33,7 +33,18 @@ jobs:
 
       - name: Install NSIS
         timeout-minutes: 10
-        run: choco install nsis -y
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          $nsisPath = @(
+            "C:\Program Files (x86)\NSIS",
+            "C:\Program Files\NSIS",
+            "C:\tools\nsis",
+            "C:\ProgramData\chocolatey\bin"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $nsisPath) { throw "NSIS installation directory was not found" }
+          $nsisPath >> $env:GITHUB_PATH
+          if (-not (Test-Path (Join-Path $nsisPath "makensis.exe"))) { throw "makensis.exe was not found after installation" }
 
       - name: Install Qt
         timeout-minutes: 15

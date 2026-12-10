@@ -63,11 +63,23 @@ Copy-Item -Recurse (Join-Path $deployDir "*") $portableDir
 Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath (Join-Path $OutputDir "Velometrics-$Version-win64.zip") -Force
 
 $makensis = Get-Command makensis.exe -ErrorAction SilentlyContinue
-if (-not $makensis) { throw "makensis.exe was not found" }
+if ($makensis) {
+    $makensis = $makensis.Source
+} else {
+    foreach ($path in @(
+        "C:\Program Files (x86)\NSIS\makensis.exe",
+        "C:\Program Files\NSIS\makensis.exe",
+        "C:\tools\nsis\makensis.exe",
+        "C:\ProgramData\chocolatey\bin\makensis.exe"
+    )) {
+        if (Test-Path $path) { $makensis = $path; break }
+    }
+}
+if (-not $makensis) { throw "makensis.exe was not found in PATH or standard NSIS install locations" }
 
 $installer = Join-Path $root "dist/Velometrics-$Version-Setup.exe"
 $nsi = Join-Path $root "packaging/windows/velometrics.nsi"
-& $makensis.Source `/DOUTFILE=$installer `/DAPP_VERSION=$Version `/DSOURCE_DIR=$root `/DDEPLOY_DIR=$deployDir $nsi
+& $makensis `/DOUTFILE=$installer `/DAPP_VERSION=$Version `/DSOURCE_DIR=$root `/DDEPLOY_DIR=$deployDir $nsi
 if ($LASTEXITCODE -ne 0) { throw "NSIS packaging failed" }
 
 Write-Host "Portable ZIP: $(Join-Path $OutputDir "Velometrics-$Version-win64.zip")"
