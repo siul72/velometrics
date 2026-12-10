@@ -85,7 +85,20 @@ jobs:
           $exe = Get-ChildItem build -Filter velometrics.exe -Recurse | Select-Object -First 1
           if (-not $exe) { throw "velometrics.exe was not built" }
           $buildDir = $exe.Directory.FullName
-          $qtBin = "${{ env.Qt6_DIR }}/bin"
+          $qtBin = if ($env:QT_ROOT_DIR) { Join-Path $env:QT_ROOT_DIR "bin" } else { "" }
+          if (-not $qtBin -and $env:Qt6_DIR) {
+            $current = $env:Qt6_DIR
+            for ($i = 0; $i -lt 6 -and $current; $i++) {
+              $candidate = Join-Path $current "bin"
+              if (Test-Path (Join-Path $candidate "windeployqt.exe")) { $qtBin = $candidate; break }
+              $current = Split-Path -Parent $current
+            }
+          }
+          if (-not $qtBin) {
+            $windeployqt = Get-Command windeployqt.exe -ErrorAction SilentlyContinue
+            if ($windeployqt) { $qtBin = Split-Path -Parent $windeployqt.Source }
+          }
+          if (-not $qtBin) { throw "Could not locate windeployqt.exe" }
           ./packaging/windows/package-windows.ps1 `
             -BuildDir $buildDir `
             -QtBinDir $qtBin `

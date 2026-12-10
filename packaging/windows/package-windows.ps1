@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$BuildDir,
-    [Parameter(Mandatory=$true)][string]$QtBinDir,
+    [string]$QtBinDir,
     [string]$Version = "1.0.0",
     [string]$OutputDir = "dist",
     [string]$VcpkgBinDir = "C:\vcpkg\installed\x64-windows\bin"
@@ -19,7 +19,35 @@ Copy-Item (Join-Path $BuildDir "velometrics.exe") $deployDir
 Copy-Item (Join-Path $root "resources/velometrics-config.yaml") $deployDir
 Copy-Item (Join-Path $root "resources/icons/velometrics.ico") $deployDir
 
-& (Join-Path $QtBinDir "windeployqt.exe") --release --compiler-runtime --no-translations --no-opengl-sw $deployDir/velometrics.exe
+$windeployqt = $null
+$candidates = @()
+if ($QtBinDir) { $candidates += $QtBinDir }
+if ($env:QT_ROOT_DIR) { $candidates += (Join-Path $env:QT_ROOT_DIR "bin") }
+if ($env:Qt6_DIR) { $candidates += $env:Qt6_DIR }
+
+foreach ($candidate in $candidates) {
+    $path = Join-Path $candidate "windeployqt.exe"
+    if (Test-Path $path) { $windeployqt = $path; break }
+
+    $path = Join-Path (Join-Path $candidate "bin") "windeployqt.exe"
+    if (Test-Path $path) { $windeployqt = $path; break }
+
+    $parent = $candidate
+    for ($i = 0; $i -lt 6 -and $parent; $i++) {
+        $path = Join-Path (Join-Path $parent "bin") "windeployqt.exe"
+        if (Test-Path $path) { $windeployqt = $path; break }
+        $parent = Split-Path -Parent $parent
+    }
+    if ($windeployqt) { break }
+}
+
+if (-not $windeployqt) {
+    $command = Get-Command windeployqt.exe -ErrorAction SilentlyContinue
+    if ($command) { $windeployqt = $command.Source }
+}
+if (-not $windeployqt) { throw "windeployqt.exe was not found (QtBinDir=$QtBinDir, Qt6_DIR=$env:Qt6_DIR, QT_ROOT_DIR=$env:QT_ROOT_DIR)" }
+
+& $windeployqt --release --compiler-runtime --no-translations --no-opengl-sw $deployDir/velometrics.exe
 if ($LASTEXITCODE -ne 0) { throw "windeployqt failed" }
 
 if (Test-Path $VcpkgBinDir) {
