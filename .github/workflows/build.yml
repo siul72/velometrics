@@ -1,5 +1,8 @@
 name: Build and Test
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -11,6 +14,7 @@ on:
 
 jobs:
   windows-package:
+    if: github.ref_name != 'develop'
     runs-on: windows-latest
     timeout-minutes: 60
 
@@ -29,7 +33,18 @@ jobs:
 
       - name: Install NSIS
         timeout-minutes: 10
-        run: choco install nsis -y
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          $nsisPath = @(
+            "C:\Program Files (x86)\NSIS",
+            "C:\Program Files\NSIS",
+            "C:\tools\nsis",
+            "C:\ProgramData\chocolatey\bin"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $nsisPath) { throw "NSIS installation directory was not found" }
+          $nsisPath >> $env:GITHUB_PATH
+          if (-not (Test-Path (Join-Path $nsisPath "makensis.exe"))) { throw "makensis.exe was not found after installation" }
 
       - name: Install Qt
         timeout-minutes: 15
@@ -39,9 +54,20 @@ jobs:
           arch: win64_msvc2022_64
           cache: true
 
+      - name: Cache vcpkg downloads and binaries
+        uses: actions/cache@v4
+        with:
+          path: C:\vcpkg-cache
+          key: ${{ runner.os }}-vcpkg-x64-windows-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: |
+            ${{ runner.os }}-vcpkg-x64-windows-
+
       - name: Bootstrap vcpkg
-        timeout-minutes: 45
+        timeout-minutes: 30
         shell: pwsh
+        env:
+          VCPKG_BINARY_SOURCES: clear;files,C:\vcpkg-cache\archives,readwrite
+          VCPKG_DOWNLOADS: C:\vcpkg-cache\downloads
         run: |
           if (Test-Path C:\vcpkg) { Remove-Item C:\vcpkg -Recurse -Force }
           git clone --depth 1 https://github.com/microsoft/vcpkg.git C:\vcpkg
@@ -52,15 +78,34 @@ jobs:
           $manifest | Add-Member -NotePropertyName builtin-baseline -NotePropertyValue $baseline -Force
           $manifest | ConvertTo-Json -Depth 10 | Set-Content vcpkg.json -Encoding utf8
 
-          C:\vcpkg\vcpkg.exe install --x-manifest-root=. --x-install-root=C:\vcpkg\installed --triplet=x64-windows
+          C:\vcpkg\vcpkg.exe install --x-manifest-root=. --x-install-root=C:\vcpkg\installed --triplet=x64-windows --clean-after-build
+
+      - name: Setup MSVC
+        timeout-minutes: 10
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
 
       - name: Configure
-        timeout-minutes: 10
+        timeout-minutes: 30
         shell: pwsh
         run: |
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+          $required = @(
+            "C:\vcpkg\installed\x64-windows\bin\avcodec-*.dll",
+            "C:\vcpkg\installed\x64-windows\bin\yaml-cpp.dll"
+          )
+          foreach ($pattern in $required) {
+            if (-not (Get-Item $pattern -ErrorAction SilentlyContinue)) {
+              throw "Required vcpkg artifact was not found: $pattern"
+            }
+          }
+
+          cmake -S . -B build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_TOOLCHAIN_FILE="C:/vcpkg/scripts/buildsystems/vcpkg.cmake" `
             -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DVCPKG_INSTALLED_DIR="C:/vcpkg/installed" `
+            -DVCPKG_MANIFEST_MODE=ON `
             -DCMAKE_PREFIX_PATH="${{ env.Qt6_DIR }}"
 
       - name: Build Release
@@ -74,7 +119,20 @@ jobs:
           $exe = Get-ChildItem build -Filter velometrics.exe -Recurse | Select-Object -First 1
           if (-not $exe) { throw "velometrics.exe was not built" }
           $buildDir = $exe.Directory.FullName
-          $qtBin = "${{ env.Qt6_DIR }}/bin"
+          $qtBin = if ($env:QT_ROOT_DIR) { Join-Path $env:QT_ROOT_DIR "bin" } else { "" }
+          if (-not $qtBin -and $env:Qt6_DIR) {
+            $current = $env:Qt6_DIR
+            for ($i = 0; $i -lt 6 -and $current; $i++) {
+              $candidate = Join-Path $current "bin"
+              if (Test-Path (Join-Path $candidate "windeployqt.exe")) { $qtBin = $candidate; break }
+              $current = Split-Path -Parent $current
+            }
+          }
+          if (-not $qtBin) {
+            $windeployqt = Get-Command windeployqt.exe -ErrorAction SilentlyContinue
+            if ($windeployqt) { $qtBin = Split-Path -Parent $windeployqt.Source }
+          }
+          if (-not $qtBin) { throw "Could not locate windeployqt.exe" }
           ./packaging/windows/package-windows.ps1 `
             -BuildDir $buildDir `
             -QtBinDir $qtBin `
@@ -90,6 +148,82 @@ jobs:
           path: |
             dist/Velometrics-${{ env.VELOMETRICS_VERSION }}-Setup.exe
             dist/Velometrics-${{ env.VELOMETRICS_VERSION }}-win64.zip
+
+  debian-package:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        timeout-minutes: 5
+
+      - name: Install Debian build dependencies
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake debhelper devscripts dpkg-dev pkg-config \
+            qt6-base-dev qt6-tools-dev qt6-svg-dev libyaml-cpp-dev \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
+
+      - name: Set package version
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          export DEBEMAIL="developers@velometrics.invalid"
+          export DEBFULLNAME="Velometrics Developers"
+          BASE_VERSION=$(dpkg-parsechangelog -SVersion)
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            SOURCE_BRANCH="${{ github.head_ref }}"
+          else
+            SOURCE_BRANCH="${GITHUB_REF_NAME}"
+          fi
+
+          if [[ "${SOURCE_BRANCH}" != "main" ]]; then
+            SHORT_SHA=$(git rev-parse --short=7 HEAD)
+            PACKAGE_VERSION="${BASE_VERSION}+git${SHORT_SHA}"
+            dch --newversion "${PACKAGE_VERSION}" \
+              "Development build from ${GITHUB_SHA}"
+          else
+            PACKAGE_VERSION="${BASE_VERSION}"
+          fi
+
+          echo "PACKAGE_VERSION=${PACKAGE_VERSION}" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=${PACKAGE_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Build Debian package
+        timeout-minutes: 20
+        run: |
+          dpkg-buildpackage -b -us -uc
+          mkdir -p dist
+          find .. -maxdepth 1 -type f \( -name "*.deb" -o -name "*.buildinfo" -o -name "*.changes" \) \
+            -exec cp -t dist {} +
+
+      - name: Upload Debian artifacts
+        timeout-minutes: 10
+        uses: actions/upload-artifact@v4
+        with:
+          name: velometrics-debian-amd64-${{ env.PACKAGE_VERSION }}
+          path: |
+            dist/*.deb
+            dist/*.buildinfo
+            dist/*.changes
+
+      - name: Create or update GitHub release
+        if: github.event_name == 'push' && github.ref_name == 'main'
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DEB_FILE=$(find dist -maxdepth 1 -type f -name '*.deb' | head -n 1)
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "${DEB_FILE}" --clobber
+          else
+            gh release create "${RELEASE_TAG}" "${DEB_FILE}" \
+              --title "Velometrics ${RELEASE_TAG}" --generate-notes
+          fi
 
   build:
     runs-on: ubuntu-latest

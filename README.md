@@ -73,6 +73,51 @@ The workflow builds the x64 Release executable, deploys Qt and native dependenci
 - `Velometrics-<version>-Setup.exe`
 - `Velometrics-<version>-win64.zip`
 
+### Build a portable Windows ZIP locally with cross-compilation
+
+Linux hosts with Buildah can create an experimental MinGW-w64 x64 portable package:
+
+```bash
+./scripts/build-windows-x64-buildah.sh
+```
+
+The script creates `dist/Velometrics-<version>-win64.zip`. It includes the executable, Qt runtime DLLs and plugins, FFmpeg DLLs, yaml-cpp, and MinGW runtime DLLs. The ZIP can be extracted and `Velometrics.exe` run on an x64 Windows machine without installing the application.
+
+Requirements:
+
+- An amd64 Linux host
+- Buildah
+- Internet access for Qt, vcpkg, and package downloads
+
+Prepare and cache the toolchain/dependencies once:
+
+```bash
+./scripts/build-windows-x64-buildah.sh prepare-image
+```
+
+Optional Zscaler setup (preferred):
+
+```bash
+ZSCALER_CA_CERT=/path/to/zscaler-root.crt ./scripts/build-windows-x64-buildah.sh prepare-image
+```
+
+Only when certificate installation is unavailable:
+
+```bash
+ALLOW_INSECURE_TLS=1 ./scripts/build-windows-x64-buildah.sh prepare-image
+```
+
+Subsequent source builds reuse the prepared image:
+
+```bash
+CROSS_BUILD_IMAGE=localhost/velometrics-windows-cross-build:qt-6.8.3 \
+  ./scripts/build-windows-x64-buildah.sh
+```
+
+To push the prepared image, set `PUSH_IMAGE` to a registry destination, for example `registry.example.com/velometrics/windows-cross-build:qt-6.8.3`. Authenticate with `buildah login` first.
+
+This local cross-build is intended for portable testing. The native `windows-latest` GitHub Actions build remains the release and installer build.
+
 ## Run
 
 ```bash

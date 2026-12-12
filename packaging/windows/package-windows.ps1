@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$BuildDir,
-    [Parameter(Mandatory=$true)][string]$QtBinDir,
+    [string]$QtBinDir,
     [string]$Version = "1.0.0",
     [string]$OutputDir = "dist",
     [string]$VcpkgBinDir = "C:\vcpkg\installed\x64-windows\bin"
@@ -19,7 +19,35 @@ Copy-Item (Join-Path $BuildDir "velometrics.exe") $deployDir
 Copy-Item (Join-Path $root "resources/velometrics-config.yaml") $deployDir
 Copy-Item (Join-Path $root "resources/icons/velometrics.ico") $deployDir
 
-& (Join-Path $QtBinDir "windeployqt.exe") --release --compiler-runtime --no-translations --no-opengl-sw $deployDir/velometrics.exe
+$windeployqt = $null
+$candidates = @()
+if ($QtBinDir) { $candidates += $QtBinDir }
+if ($env:QT_ROOT_DIR) { $candidates += (Join-Path $env:QT_ROOT_DIR "bin") }
+if ($env:Qt6_DIR) { $candidates += $env:Qt6_DIR }
+
+foreach ($candidate in $candidates) {
+    $path = Join-Path $candidate "windeployqt.exe"
+    if (Test-Path $path) { $windeployqt = $path; break }
+
+    $path = Join-Path (Join-Path $candidate "bin") "windeployqt.exe"
+    if (Test-Path $path) { $windeployqt = $path; break }
+
+    $parent = $candidate
+    for ($i = 0; $i -lt 6 -and $parent; $i++) {
+        $path = Join-Path (Join-Path $parent "bin") "windeployqt.exe"
+        if (Test-Path $path) { $windeployqt = $path; break }
+        $parent = Split-Path -Parent $parent
+    }
+    if ($windeployqt) { break }
+}
+
+if (-not $windeployqt) {
+    $command = Get-Command windeployqt.exe -ErrorAction SilentlyContinue
+    if ($command) { $windeployqt = $command.Source }
+}
+if (-not $windeployqt) { throw "windeployqt.exe was not found (QtBinDir=$QtBinDir, Qt6_DIR=$env:Qt6_DIR, QT_ROOT_DIR=$env:QT_ROOT_DIR)" }
+
+& $windeployqt --release --compiler-runtime --no-translations --no-opengl-sw $deployDir/velometrics.exe
 if ($LASTEXITCODE -ne 0) { throw "windeployqt failed" }
 
 if (Test-Path $VcpkgBinDir) {
@@ -35,11 +63,23 @@ Copy-Item -Recurse (Join-Path $deployDir "*") $portableDir
 Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath (Join-Path $OutputDir "Velometrics-$Version-win64.zip") -Force
 
 $makensis = Get-Command makensis.exe -ErrorAction SilentlyContinue
-if (-not $makensis) { throw "makensis.exe was not found" }
+if ($makensis) {
+    $makensis = $makensis.Source
+} else {
+    foreach ($path in @(
+        "C:\Program Files (x86)\NSIS\makensis.exe",
+        "C:\Program Files\NSIS\makensis.exe",
+        "C:\tools\nsis\makensis.exe",
+        "C:\ProgramData\chocolatey\bin\makensis.exe"
+    )) {
+        if (Test-Path $path) { $makensis = $path; break }
+    }
+}
+if (-not $makensis) { throw "makensis.exe was not found in PATH or standard NSIS install locations" }
 
 $installer = Join-Path $root "dist/Velometrics-$Version-Setup.exe"
 $nsi = Join-Path $root "packaging/windows/velometrics.nsi"
-& $makensis.Source `/DOUTFILE=$installer `/DAPP_VERSION=$Version `/DSOURCE_DIR=$root `/DDEPLOY_DIR=$deployDir $nsi
+& $makensis `/DOUTFILE=$installer `/DAPP_VERSION=$Version `/DSOURCE_DIR=$root `/DDEPLOY_DIR=$deployDir $nsi
 if ($LASTEXITCODE -ne 0) { throw "NSIS packaging failed" }
 
 Write-Host "Portable ZIP: $(Join-Path $OutputDir "Velometrics-$Version-win64.zip")"

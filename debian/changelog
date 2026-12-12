@@ -1,0 +1,11 @@
+velometrics (1.1.0) unstable; urgency=medium
+
+  * initial version
+
+ -- L. Coelho <luis.coelho.720813@gmail.com>  Wed, 09 Dec 2026 21:10:13 +0000
+
+velometrics (1.0.0~dev) unstable; urgency=medium
+
+  * Development release 1.0.0.
+
+ -- Velometrics Developers <developers@velometrics.invalid>  Sun, 06 Dec 2026 22:19:32 +0000
