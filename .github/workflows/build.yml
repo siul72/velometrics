@@ -122,9 +122,13 @@ jobs:
         shell: pwsh
         run: |
           cmake --build build --config Release --parallel --clean-first
-          $cache = Get-Content build/CMakeCache.txt -Raw
-          if ($cache -notmatch '(?m)^CMAKE_BUILD_TYPE:STRING=Release$') {
-            throw "Windows package is not configured for a Release build"
+          $cache = Get-Content build/CMakeCache.txt
+          $buildType = $cache |
+            Where-Object { $_ -match '^CMAKE_BUILD_TYPE:[^=]+=([^\r]+)$' } |
+            ForEach-Object { $Matches[1].Trim() } |
+            Select-Object -First 1
+          if ($buildType -ne 'Release') {
+            throw "Windows package is not configured for a Release build (CMAKE_BUILD_TYPE=$buildType)"
           }
 
       - name: Package with NSIS
