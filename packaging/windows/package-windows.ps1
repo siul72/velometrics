@@ -1,13 +1,25 @@
 param(
     [Parameter(Mandatory=$true)][string]$BuildDir,
     [string]$QtBinDir,
-    [string]$Version = "1.0.0",
+    [string]$Version = "",
     [string]$OutputDir = "dist",
     [string]$VcpkgBinDir = "C:\vcpkg\installed\x64-windows\bin"
 )
 
 $ErrorActionPreference = "Stop"
 $Version = $Version.Trim()
+if (-not $Version) {
+    $changelog = Get-Content (Join-Path $PSScriptRoot "../../debian/changelog") -Raw
+    $match = [regex]::Match($changelog, '(?m)^\w+\s+\(([^)]+)\)')
+    if (-not $match.Success) { throw "Could not determine Debian package version" }
+    $debianVersion = $match.Groups[1].Value
+    $numeric = [regex]::Match($debianVersion, '(?:^|:)([0-9]+(?:\.[0-9]+){1,2})')
+    if (-not $numeric.Success) { throw "Could not convert Debian version '$debianVersion' to Windows format" }
+    $Version = $numeric.Groups[1].Value
+}
+$parts = $Version.Split('.')
+while ($parts.Count -lt 3) { $parts += '0' }
+$Version = $parts -join '.'
 if ($Version -notmatch '^[0-9]+(?:\.[0-9]+){2}$') {
     throw "Invalid version '$Version'; expected numeric major.minor.patch format"
 }
