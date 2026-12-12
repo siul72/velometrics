@@ -12,9 +12,6 @@ on:
       - '*'
   pull_request:
 
-permissions:
-  contents: read
-
 jobs:
   windows-package:
     if: github.ref_name == 'main' && github.event_name != 'pull_request'
