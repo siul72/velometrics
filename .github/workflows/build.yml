@@ -110,6 +110,7 @@ jobs:
 
           cmake -S . -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_CONFIGURATION_TYPES=Release `
             -DCMAKE_TOOLCHAIN_FILE="C:/vcpkg/scripts/buildsystems/vcpkg.cmake" `
             -DVCPKG_TARGET_TRIPLET=x64-windows `
             -DVCPKG_INSTALLED_DIR="C:/vcpkg/installed" `
@@ -118,7 +119,13 @@ jobs:
 
       - name: Build Release
         timeout-minutes: 30
-        run: cmake --build build --config Release --parallel
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel --clean-first
+          $cache = Get-Content build/CMakeCache.txt -Raw
+          if ($cache -notmatch '(?m)^CMAKE_BUILD_TYPE:STRING=Release$') {
+            throw "Windows package is not configured for a Release build"
+          }
 
       - name: Package with NSIS
         timeout-minutes: 15
@@ -205,6 +212,11 @@ jobs:
         timeout-minutes: 20
         run: |
           dpkg-buildpackage -b -us -uc
+          cache_file=$(find obj-* -name CMakeCache.txt -print -quit)
+          if [ -z "$cache_file" ] || ! grep -Fxq 'CMAKE_BUILD_TYPE:STRING=Release' "$cache_file"; then
+            echo "Debian package build type is not Release" >&2
+            exit 1
+          fi
           mkdir -p dist
           find .. -maxdepth 1 -type f \( -name "*.deb" -o -name "*.buildinfo" -o -name "*.changes" \) \
             -exec cp -t dist {} +
