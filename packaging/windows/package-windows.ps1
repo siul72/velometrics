@@ -7,6 +7,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$Version = $Version.Trim()
+if ($Version -notmatch '^[0-9]+(?:\.[0-9]+){2}$') {
+    throw "Invalid version '$Version'; expected numeric major.minor.patch format"
+}
 $root = Resolve-Path (Join-Path $PSScriptRoot "../..")
 $deployDir = Join-Path $root "dist/windows/Velometrics"
 $portableDir = Join-Path $root "dist/windows/Velometrics-$Version-win64"
