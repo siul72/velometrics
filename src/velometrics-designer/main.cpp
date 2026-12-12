@@ -10,7 +10,7 @@ int main(int argc,char** argv){
 
     QApplication::setApplicationName("Velometrics");
     QApplication::setOrganizationName("Velometrics");
-    QApplication::setApplicationVersion("1.0.0~dev");
+    QApplication::setApplicationVersion(VELOMETRICS_VERSION);
     QApplication::setWindowIcon(QIcon(":/icons/velometrics.svg"));
 
     MainWindow mainWindow;

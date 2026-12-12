@@ -2,7 +2,7 @@
 !define APP_EXE "velometrics.exe"
 !define APP_PUBLISHER "Velometrics"
 !ifndef APP_VERSION
-  !define APP_VERSION "1.0.0"
+  !error "APP_VERSION must be provided by the Windows packaging script"
 !endif
 
 Unicode true

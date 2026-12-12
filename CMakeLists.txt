@@ -34,7 +34,14 @@
 # ============================================================================
 
 cmake_minimum_required(VERSION 3.24)
-project(velometrics VERSION 1.0.0)
+
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/debian/changelog" DEBIAN_CHANGELOG_LINE LIMIT_COUNT 1)
+string(REGEX MATCH "\\(([0-9]+([.][0-9]+){1,2})[^)]*\\)" DEBIAN_VERSION_MATCH "${DEBIAN_CHANGELOG_LINE}")
+set(VELOMETRICS_VERSION "${CMAKE_MATCH_1}")
+if(NOT VELOMETRICS_VERSION)
+    message(FATAL_ERROR "Could not determine project version from debian/changelog")
+endif()
+project(velometrics VERSION ${VELOMETRICS_VERSION})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_AUTOMOC ON)
@@ -124,6 +131,8 @@ add_executable(velometrics src/velometrics-designer/main.cpp
         src/velometrics-core/Activities/GpxLoader.h
         src/velometrics-core/Rendering/RenderCanvasScene.cpp
         src/velometrics-core/Rendering/RenderCanvasScene.h)
+
+target_compile_definitions(velometrics PRIVATE VELOMETRICS_VERSION="${PROJECT_VERSION}")
 
 if(WIN32)
     target_sources(velometrics PRIVATE resources/velometrics.rc)
